@@ -5,6 +5,45 @@ import { PageHeader } from "@/components/ui";
 import { InstallHint, usePushStatus } from "@/components/NotificationPrompt";
 import { enablePush, getWarnBefore, isStandalone, schedulePushes, setWarnBefore } from "@/lib/push";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { MIN_PASSWORD, emailToUsername } from "@/lib/username";
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="btn-secondary w-full">
+        Trocar senha
+      </button>
+    );
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (pw.length < MIN_PASSWORD) return setMsg({ ok: false, text: `Mínimo de ${MIN_PASSWORD} caracteres.` });
+    if (pw !== pw2) return setMsg({ ok: false, text: "As senhas não conferem." });
+    setBusy(true);
+    const { error } = await supabaseBrowser().auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: "Não foi possível trocar a senha." });
+    setPw("");
+    setPw2("");
+    setMsg({ ok: true, text: "Senha alterada." });
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-2 rounded-xl bg-stone-50 p-3">
+      <input type="password" autoComplete="new-password" placeholder="Nova senha" className="input" value={pw} onChange={(e) => setPw(e.target.value)} />
+      <input type="password" autoComplete="new-password" placeholder="Repita a nova senha" className="input" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+      <button disabled={busy} className="btn-primary w-full">{busy ? "Salvando…" : "Salvar nova senha"}</button>
+      {msg && <p className={`text-sm ${msg.ok ? "text-green-700" : "text-red-700"}`}>{msg.text}</p>}
+    </form>
+  );
+}
 
 const WARN_OPTIONS = [
   { v: 30, label: "30 segundos antes" },
@@ -28,7 +67,9 @@ export default function SettingsPage() {
   useEffect(() => {
     setWarn(getWarnBefore());
     setStandalone(isStandalone());
-    supabaseBrowser().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+    supabaseBrowser().auth.getUser().then(({ data }) =>
+      setEmail((data.user?.user_metadata?.username as string | undefined) ?? emailToUsername(data.user?.email)),
+    );
     const early = (window as unknown as { __lrInstall?: BeforeInstallPromptEvent }).__lrInstall;
     if (early) setInstallEvt(early);
     const onPrompt = (e: Event) => {
@@ -119,8 +160,13 @@ export default function SettingsPage() {
 
         <section className="card p-4">
           <h2 className="mb-1 font-semibold">Conta</h2>
-          {email && <p className="mb-3 text-sm text-stone-600">{email}</p>}
-          <button onClick={signOut} className="btn-secondary w-full">Sair</button>
+          {email && (
+            <p className="mb-3 text-sm text-stone-600">
+              Conectado como <strong>{email}</strong>
+            </p>
+          )}
+          <ChangePassword />
+          <button onClick={signOut} className="btn-secondary mt-3 w-full">Sair deste aparelho</button>
         </section>
       </div>
     </main>

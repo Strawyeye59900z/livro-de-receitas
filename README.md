@@ -32,20 +32,10 @@ Stack: Next.js 16 (Vercel) + Supabase (Auth, Postgres, Storage, pg_cron) + Web P
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
 2. **SQL Editor** → cole e rode todo o arquivo [`supabase/schema.sql`](supabase/schema.sql).
-3. **Authentication → Sign In / Providers**:
-   - **Email**: deixe ativado.
-   - **Google**: ative e cole o Client ID/Secret criados no Google Cloud Console
-     (OAuth client “Web application”, redirect URI = `https://SEU-PROJETO.supabase.co/auth/v1/callback`).
-4. **Authentication → Emails → Magic Link**: para o login por código funcionar dentro do app instalado
-   no iPhone, inclua o código no e-mail. Exemplo de corpo:
-   ```html
-   <h2>Seu código do Livro de receitas</h2>
-   <p style="font-size:28px;letter-spacing:6px"><strong>{{ .Token }}</strong></p>
-   <p>Ou toque aqui para entrar: <a href="{{ .ConfirmationURL }}">entrar</a></p>
-   ```
-5. **Authentication → URL Configuration**: Site URL = `https://SEU-APP.vercel.app` e adicione
-   `https://SEU-APP.vercel.app/auth/callback` (e `http://localhost:3000/auth/callback` para testes) em Redirect URLs.
-6. **Project Settings → API Keys**: copie a *Publishable key* e a *Secret key*
+3. **Authentication → Sign In / Providers → Email**: deixe ativado (é o padrão). O login é por
+   **nome de usuário + senha**: o app cria a conta já confirmada pelo servidor, sem enviar e-mail,
+   então não é preciso configurar Google, modelos de e-mail nem URLs de redirecionamento.
+4. **Project Settings → API Keys**: copie a *Publishable key* e a *Secret key*
    (as antigas *anon* e *service_role* também funcionam).
 
 ### 2. GitHub

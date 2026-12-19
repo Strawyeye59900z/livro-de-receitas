@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { AUTH_COOKIE_OPTIONS } from "@/lib/username";
 
-const PUBLIC_PREFIXES = ["/login", "/auth", "/r/", "/api/"];
+const PUBLIC_PREFIXES = ["/login", "/r/", "/api/"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -10,6 +11,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: AUTH_COOKIE_OPTIONS,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (toSet) => {

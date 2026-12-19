@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { BookIcon } from "@/components/icons";
+import {
+  MIN_PASSWORD, USERNAME_RULES, isValidUsername, normalizeUsername, usernameToEmail,
+} from "@/lib/username";
 
 function readNext(): string {
   const n = new URLSearchParams(window.location.search).get("next");
@@ -10,63 +13,57 @@ function readNext(): string {
 }
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [stage, setStage] = useState<"email" | "code">("email");
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("erro")) {
-      setError("Não foi possível entrar. Tente de novo.");
-    }
-  }, []);
-
-  async function google() {
-    setBusy(true);
-    setError(null);
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(readNext())}`;
-    const { error } = await supabaseBrowser().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo },
-    });
-    if (error) {
-      setError(error.message);
-      setBusy(false);
-    }
-  }
-
-  async function sendCode(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error } = await supabaseBrowser().auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(readNext())}`,
-      },
-    });
-    setBusy(false);
-    if (error) setError(error.message);
-    else setStage("code");
-  }
-
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error } = await supabaseBrowser().auth.verifyOtp({
-      email: email.trim(),
-      token: code.replace(/\s/g, ""),
-      type: "email",
+  async function signIn(u: string) {
+    const { error } = await supabaseBrowser().auth.signInWithPassword({
+      email: usernameToEmail(u),
+      password,
     });
     if (error) {
       setBusy(false);
-      setError("Código inválido ou expirado.");
+      setError(/invalid/i.test(error.message) ? "Usuário ou senha incorretos." : "Não foi possível entrar. Tente de novo.");
       return;
     }
     window.location.replace(readNext());
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const u = normalizeUsername(username);
+    if (!isValidUsername(u)) return setError(`Nome de usuário: ${USERNAME_RULES}.`);
+    if (password.length < MIN_PASSWORD) return setError(`A senha precisa ter pelo menos ${MIN_PASSWORD} caracteres.`);
+
+    setBusy(true);
+    if (mode === "signup") {
+      if (password !== confirm) {
+        setBusy(false);
+        return setError("As senhas não conferem.");
+      }
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: u, password }),
+      }).catch(() => null);
+      if (!res || !res.ok) {
+        const data = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
+        setBusy(false);
+        return setError(data.error ?? "Sem conexão. Tente de novo.");
+      }
+    }
+    await signIn(u);
+  }
+
+  function switchMode(m: "login" | "signup") {
+    setMode(m);
+    setError(null);
+    setConfirm("");
   }
 
   return (
@@ -80,66 +77,73 @@ export default function LoginPage() {
           <p className="mt-2 text-stone-600">Suas receitas, porções certas e timers na cozinha.</p>
         </div>
 
-        <button
-          onClick={google}
-          disabled={busy}
-          className="flex w-full items-center justify-center gap-3 rounded-2xl border border-stone-300 bg-white px-4 py-3.5 font-medium shadow-sm active:bg-stone-50 disabled:opacity-60"
-        >
-          <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>
-            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-            <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-          </svg>
-          Entrar com Google
-        </button>
-
-        <div className="my-6 flex items-center gap-3 text-sm text-stone-500">
-          <div className="h-px flex-1 bg-stone-300" />
-          ou com e-mail
-          <div className="h-px flex-1 bg-stone-300" />
+        <div className="mb-5 grid grid-cols-2 rounded-2xl bg-stone-200/70 p-1 text-sm font-semibold">
+          {(["login", "signup"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => switchMode(m)}
+              className={`rounded-xl py-2.5 ${mode === m ? "bg-white text-stone-900 shadow-sm" : "text-stone-600"}`}
+            >
+              {m === "login" ? "Entrar" : "Criar conta"}
+            </button>
+          ))}
         </div>
 
-        {stage === "email" ? (
-          <form onSubmit={sendCode} className="space-y-3">
+        <form onSubmit={submit} className="space-y-3">
+          <div>
+            <label className="label" htmlFor="username">Nome de usuário</label>
             <input
-              type="email"
+              id="username"
               required
-              autoComplete="email"
-              inputMode="email"
-              placeholder="seu@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="input"
+              placeholder="ex.: maria"
+            />
+            {mode === "signup" && <p className="mt-1 text-xs text-stone-500">{USERNAME_RULES}.</p>}
+          </div>
+          <div>
+            <label className="label" htmlFor="password">Senha</label>
+            <input
+              id="password"
+              type="password"
+              required
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className="input"
             />
-            <button disabled={busy} className="btn-primary w-full">
-              {busy ? "Enviando…" : "Receber código por e-mail"}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={verify} className="space-y-3">
-            <p className="text-sm text-stone-600">
-              Enviamos um código para <strong>{email}</strong>. Digite-o abaixo (ou toque no link do e-mail).
-            </p>
-            <input
-              required
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              placeholder="Código"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="input text-center text-2xl tracking-[0.4em]"
-            />
-            <button disabled={busy} className="btn-primary w-full">
-              {busy ? "Entrando…" : "Entrar"}
-            </button>
-            <button type="button" onClick={() => setStage("email")} className="w-full py-2 text-sm text-stone-600">
-              Usar outro e-mail
-            </button>
-          </form>
-        )}
+          </div>
+          {mode === "signup" && (
+            <div>
+              <label className="label" htmlFor="confirm">Repita a senha</label>
+              <input
+                id="confirm"
+                type="password"
+                required
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                className="input"
+              />
+            </div>
+          )}
+
+          <button disabled={busy} className="btn-primary w-full">
+            {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta e entrar"}
+          </button>
+        </form>
 
         {error && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+        <p className="mt-6 text-center text-xs text-stone-500">
+          Você continua conectado neste aparelho até tocar em “Sair” nos Ajustes.
+        </p>
       </div>
     </main>
   );
