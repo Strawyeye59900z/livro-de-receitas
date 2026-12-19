@@ -173,6 +173,11 @@ create table if not exists private.app_config (
   value text not null
 );
 
+-- RLS ligado e sem políticas: nenhum cliente (anon/authenticated) lê ou escreve.
+-- A função de disparo abaixo roda como dona da tabela e continua lendo normalmente.
+alter table private.app_config enable row level security;
+revoke all on private.app_config from public, anon, authenticated;
+
 create or replace function private.dispatch_due_push() returns void
 language plpgsql security definer set search_path = '' as $$
 declare
