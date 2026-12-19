@@ -1,7 +1,9 @@
 ﻿# Envia as variáveis do .env.local para o projeto do Vercel (ambiente Production).
 # Uso, na pasta do projeto:  powershell -ExecutionPolicy Bypass -File scripts\vercel-env.ps1
 
-$ErrorActionPreference = 'Stop'
+# Não usar 'Stop': a CLI do Vercel escreve avisos no stderr, e o PowerShell 5.1
+# trataria isso como erro fatal. O resultado é checado por $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
 $npx = 'C:\Program Files\nodejs\npx.cmd'
 $envFile = Join-Path $PSScriptRoot '..\.env.local'
 
@@ -31,8 +33,13 @@ if ($pending.Count) {
 foreach ($name in $vars.Keys) {
   $kind = if ($name -like 'NEXT_PUBLIC_*' -or $name -eq 'VAPID_SUBJECT') { '--no-sensitive' } else { '--sensitive' }
   Write-Host "Enviando $name ..." -NoNewline
-  & $npx --yes vercel@latest env add $name --environment production --value $vars[$name] $kind --force --yes *> $null
-  if ($LASTEXITCODE -eq 0) { Write-Host ' ok' -ForegroundColor Green } else { Write-Host ' FALHOU' -ForegroundColor Red }
+  $out = & cmd /c "`"$npx`" --yes vercel@latest env add $name --environment production --value `"$($vars[$name])`" $kind --force --yes 2>&1"
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host ' ok' -ForegroundColor Green
+  } else {
+    Write-Host ' FALHOU' -ForegroundColor Red
+    $out | Select-Object -Last 5 | ForEach-Object { Write-Host "    $_" }
+  }
 }
 
 Write-Host ''
