@@ -141,6 +141,19 @@ create policy "notif: dono cria"  on public.scheduled_notifications for insert t
 create policy "notif: dono apaga" on public.scheduled_notifications for delete to authenticated using (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------
+-- Permissões das tabelas (projetos novos do Supabase não concedem sozinhos).
+-- O RLS acima continua decidindo QUAIS linhas cada usuário vê.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select, insert, update, delete on public.recipes                 to authenticated;
+grant select, delete                 on public.push_subscriptions      to authenticated;
+grant select, insert, delete         on public.scheduled_notifications to authenticated;
+
+grant all on public.recipes, public.push_subscriptions, public.scheduled_notifications to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+-- ---------------------------------------------------------------------
 -- Fotos (Storage): bucket público, cada usuário escreve só na própria pasta.
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
