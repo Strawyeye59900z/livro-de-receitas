@@ -29,7 +29,7 @@ export async function importShared(r: SharedRecipe): Promise<string> {
       ingredients: r.ingredients,
       steps: r.steps,
       photo_path: photo,
-      imported_from: r.id,
+      imported_from: r.id || null,
     })
     .select("id")
     .single();
