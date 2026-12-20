@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { photoUrl, supabaseBrowser } from "@/lib/supabase/client";
-import { normalize } from "@/lib/units";
+import { formatTotalTime, normalize } from "@/lib/units";
 import type { Recipe } from "@/lib/types";
 import { PageHeader, Spinner } from "@/components/ui";
 import { BookIcon, ClockIcon, DownloadIcon, PlusIcon, UsersIcon } from "@/components/icons";
@@ -103,7 +103,7 @@ export default function HomePage() {
                         </span>
                         {total > 0 && (
                           <span className="flex items-center gap-1">
-                            <ClockIcon className="h-3.5 w-3.5" /> {Math.round(total / 60)} min
+                            <ClockIcon className="h-3.5 w-3.5" /> {formatTotalTime(total)}
                           </span>
                         )}
                       </div>
